@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { notification } from 'helpers/feedback'
+import { alTerminarSesion } from 'services/axios'
 import AutorizacionPeticiones from 'services/axios/autorizacion'
 import UsuarioPeticiones from 'services/axios/usuarios'
 import { borrar, borrarToken, obtenerToken } from 'helpers/storage'
@@ -25,6 +26,8 @@ export interface EstadoUsuario {
   completarCambioPassword: () => Promise<void>
   /** Cierra la sesión: borra token, última ruta visitada y permisos (corrige F4). */
   logout: () => Promise<void>
+  /** Cierra la sesión solo en el navegador, sin avisar al API (p. ej. cuando el API ya dijo que el token no vale). */
+  cerrarSesionLocal: () => void
 }
 
 type DatosSesion = Pick<
@@ -99,7 +102,8 @@ export const useUsuarioStore = create<EstadoUsuario>()((set, get) => ({
         })
       }
     } catch {
-      // Token caducado o API caída: la sesión queda sin autorizar y el layout manda al login.
+      // API caída: la sesión queda sin autorizar y el layout manda al login. Con el token caducado, el interceptor
+      // de axios ya cerró la sesión local.
     } finally {
       set({ cargando: false })
     }
@@ -116,12 +120,20 @@ export const useUsuarioStore = create<EstadoUsuario>()((set, get) => ({
     } catch {
       // Aunque el API falle, la sesión local se cierra.
     } finally {
-      borrarToken()
-      borrar('ultimaVisitada')
-      set({ ...SESION_VACIA })
+      get().cerrarSesionLocal()
     }
   },
+
+  cerrarSesionLocal: () => {
+    borrarToken()
+    borrar('ultimaVisitada')
+    set({ ...SESION_VACIA })
+  },
 }))
+
+// El API respondió que la sesión ya no vale (token inválido, caducado o sesión cerrada): el interceptor de axios
+// cierra la sesión local y `RaizLayout` manda al login.
+alTerminarSesion(() => useUsuarioStore.getState().cerrarSesionLocal())
 
 /** ¿El usuario tiene alguno de los roles? (`ADMINISTRADOR` solo cuenta si está en la lista, como en el ACL). */
 export function tieneAlgunRol(permisos: string[], roles: string[]): boolean {
