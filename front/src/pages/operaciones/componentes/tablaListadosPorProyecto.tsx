@@ -71,8 +71,9 @@ const TablaOperacionesPorProyecto = ({
 
   useEffect(() => {
     if (proyectoId !== 0 && conteoRefresh !== 0) {
+      // `conteoRefresh` solo cambia al enviar el formulario de búsqueda: búsqueda nueva, página 1.
       pedirDatos({
-        pagination,
+        pagination: { ...pagination, current: 1 },
         sortField: 'movimiento.id',
         sortOrder: 'descend',
       })

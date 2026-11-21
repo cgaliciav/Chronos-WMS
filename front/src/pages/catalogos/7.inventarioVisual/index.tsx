@@ -69,6 +69,8 @@ const CatalogoInventario = () => {
   }, [])
 
   const handleFinishPalabras = (values: BusquedaGeneral) => {
+    // Búsqueda nueva: vuelve a la página 1 (la búsqueda recuperada al montar conserva su página).
+    setPagination(actual => ({ ...actual, current: 1 }))
     setBusquedaPalabras({ ...values })
   }
 

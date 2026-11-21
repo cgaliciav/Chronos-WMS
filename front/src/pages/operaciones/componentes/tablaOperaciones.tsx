@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Table, Dropdown, Button, Tag, type TableProps } from 'antd'
 import { PrinterFilled, DownOutlined } from '@ant-design/icons'
 import { notification } from 'helpers/feedback'
@@ -54,10 +54,15 @@ const TablaOperaciones = ({
       })
   }
 
+  const grupoAnterior = useRef(grupoId)
+
   useEffect(() => {
+    // Otro listado empieza en la página 1; el refresco tras agregar o quitar un artículo conserva la página.
+    const cambioDeListado = grupoAnterior.current !== grupoId
+    grupoAnterior.current = grupoId
     if (grupoId !== 0) {
       pedirDatos({
-        pagination,
+        pagination: cambioDeListado ? { ...pagination, current: 1 } : pagination,
         sortField: 'movimiento.id',
         sortOrder: 'descend',
       })
