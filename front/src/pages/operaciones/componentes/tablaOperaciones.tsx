@@ -54,12 +54,12 @@ const TablaOperaciones = ({
       })
   }
 
-  const grupoAnterior = useRef(grupoId)
+  const grupoAnteriorRef = useRef(grupoId)
 
   useEffect(() => {
     // Otro listado empieza en la página 1; el refresco tras agregar o quitar un artículo conserva la página.
-    const cambioDeListado = grupoAnterior.current !== grupoId
-    grupoAnterior.current = grupoId
+    const cambioDeListado = grupoAnteriorRef.current !== grupoId
+    grupoAnteriorRef.current = grupoId
     if (grupoId !== 0) {
       pedirDatos({
         pagination: cambioDeListado ? { ...pagination, current: 1 } : pagination,

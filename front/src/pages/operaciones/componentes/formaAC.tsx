@@ -138,9 +138,8 @@ const FormaNuevoItemAC = ({
     id: productoId,
   } = inventarioActual.producto ?? {}
   // La respuesta de crear el artículo no trae `producto.archivos` y `SubirArchivos` no se habilita sin una lista:
-  // un artículo recién creado no tiene archivos (lista vacía, nueva por producto para que se vacíe la anterior).
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const archivosIniciales = useMemo(() => archivos ?? [], [archivos, productoId])
+  // un artículo recién creado no tiene archivos (lista vacía, estable entre renders para no repetir la petición).
+  const archivosIniciales = useMemo(() => archivos ?? [], [archivos])
 
   return (
     <>

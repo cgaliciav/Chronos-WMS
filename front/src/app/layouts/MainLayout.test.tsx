@@ -50,5 +50,7 @@ describe('MainLayout', () => {
     renderizarEnRuta(<MainLayout>x</MainLayout>, '/catalogo/general')
     await userEvent.click(screen.getByRole('button', { name: 'Abrir menú' }))
     expect(useUiStore.getState().menuMovilAbierto).toBe(true)
+    // El cajón se monta al abrirse: se espera a que aparezca su menú para no dejar trabajo de React pendiente.
+    expect((await screen.findAllByRole('menu')).length).toBeGreaterThan(0)
   })
 })

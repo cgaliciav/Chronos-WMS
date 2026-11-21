@@ -15,6 +15,28 @@ Los códigos `F<n>` remiten a [`docs/hallazgos-codigo.md`](../docs/hallazgos-cod
 
 Pendiente: fase 7 del plan 01 (pruebas e2e con Playwright, CI y cobertura).
 
+## [4.15.1-d] - Sin publicar
+
+Correcciones encontradas al usar el sistema (hallazgos F43-F46 y M41). Funciona con el API v2.95.0; con el API
+v2.96.0 la búsqueda del catálogo exige todas las palabras y la sesión caducada se reconoce por `sesionInvalida`.
+
+### Corregido
+
+- **Sesión caducada** (F43): cuando el API responde que el token ya no vale (inválido, caducado o sesión cerrada), el
+  front cierra la sesión, muestra un solo aviso («Tu sesión terminó») y lleva al login. Antes aparecía «Token
+  inválido» en cada petición y el usuario seguía dentro. Los avisos por falta de permiso no cierran la sesión.
+- **Búsquedas** (F44): al cambiar los parámetros de búsqueda se vuelve a la página 1 en los catálogos (general, por
+  códigos, bajas, por proyecto, por facturas, validaciones e inventario visual) y en los listados de operaciones. Al
+  recargar o volver de un detalle se conserva la página en la que se estaba.
+- **Compras y altas** (F45): el paso «Fotos» del artículo nuevo vuelve a permitir subir imágenes.
+- **Menú lateral** (F46): en pantallas de poca altura la lista de opciones se desplaza completa, con el logo fijo
+  arriba. El botón de colapsar el menú pasa a la cabecera (ya no flota sobre las últimas opciones).
+
+### Cambiado
+
+- Los selectores de usuarios y proveedores que buscan en el API esperan 300 ms a que se deje de teclear, en lugar
+  de pedir en cada tecla (`helpers/useRetardo`).
+
 ## [4.15.0-d] - Sin publicar
 
 Renombrar listados, mover movimientos, detalle del artículo en ventana y productos por proveedor (decisiones 24-26).
