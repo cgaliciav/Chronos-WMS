@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button, Checkbox, Col, Form, Row, Select, Space, Spin, Tag, Typography } from 'antd'
 import { notification } from 'helpers/feedback'
+import { useRetardo } from 'helpers/useRetardo'
 import Titulo from 'components/Titulo'
 import Encabezado from 'components/ui/Encabezado'
 import Tarjeta from 'components/ui/Tarjeta'
@@ -85,6 +86,9 @@ const ReporteDeCierre = () => {
         setHabilitadoInterno(true)
       })
   }, [])
+
+  // El select de usuarios busca en el API: se espera a que el usuario deje de teclear.
+  const conRetardo = useRetardo()
 
   let lastFetchId = 0
   const fetchUser = (busqueda: string) => {
@@ -214,7 +218,7 @@ const ReporteDeCierre = () => {
                   notFoundContent={fetching ? <Spin size="small" /> : null}
                   filterOption={false}
                   disabled={!habilitadoInterno}
-                  onSearch={fetchUser}
+                  onSearch={texto => conRetardo(() => fetchUser(texto))}
                   onChange={handleChange}
                   style={{ width: '100%' }}
                 >
