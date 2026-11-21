@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { Breadcrumb, Drawer, Flex, Layout, Menu, Typography, theme } from 'antd'
+import { Breadcrumb, Button, Drawer, Flex, Layout, Menu, Typography, theme } from 'antd'
+import { MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
 import { Link, useLocation } from 'react-router'
 import { version } from '../../../package.json'
 import ErrorBoundary from 'app/errors/ErrorBoundary'
@@ -15,12 +16,21 @@ import { useVersionApi } from './useVersionApi'
 /**
  * Layout principal con antd puro (plan 01 fase 6): menú lateral (cajón en móvil), cabecera con versiones,
  * usuario y notificaciones, migas de pan desde el menú, contenido con límite de errores y pie.
+ *
+ * El menú lateral ocupa el alto de la ventana: el logo queda fijo y la lista de opciones se desplaza sola cuando no
+ * cabe. Se colapsa con el botón de la cabecera (el disparador de antd va fijo al fondo y tapaba las últimas opciones).
  */
 export default function MainLayout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   const { items, seleccionadas, abiertas, camino } = useMenuItems(pathname)
-  const { menuColapsado, esMovil, menuMovilAbierto, fijarMenuColapsado, alternarMenuMovil } =
-    useUiStore()
+  const {
+    menuColapsado,
+    esMovil,
+    menuMovilAbierto,
+    fijarMenuColapsado,
+    alternarMenuColapsado,
+    alternarMenuMovil,
+  } = useUiStore()
   const nombre = useUsuarioStore(estado => estado.nombre)
   const versionApi = useVersionApi()
   const { token } = theme.useToken()
@@ -55,6 +65,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
         <Layout.Sider
           width={ANCHO_MENU}
           collapsible
+          trigger={null}
           collapsed={menuColapsado}
           onCollapse={fijarMenuColapsado}
           breakpoint="lg"
@@ -63,12 +74,18 @@ export default function MainLayout({ children }: { children: ReactNode }) {
             position: 'sticky',
             top: 0,
             height: '100vh',
-            overflow: 'auto',
             borderInlineEnd: `1px solid ${token.colorBorderSecondary}`,
           }}
         >
-          <Logo soloIcono={menuColapsado} />
-          {menu}
+          <Flex vertical style={{ height: '100%' }}>
+            <Logo soloIcono={menuColapsado} />
+            <div
+              data-testid="menu-desplazable"
+              style={{ flex: 1, minHeight: 0, overflowX: 'hidden', overflowY: 'auto' }}
+            >
+              {menu}
+            </div>
+          </Flex>
         </Layout.Sider>
       )}
       <Layout>
@@ -85,10 +102,20 @@ export default function MainLayout({ children }: { children: ReactNode }) {
           <Flex align="center" justify="space-between" style={{ height: '100%' }} gap={8}>
             <Flex align="center" gap={6} style={{ minWidth: 0 }}>
               {esMovil ? (
-                <Typography.Link onClick={alternarMenuMovil} aria-label="Abrir menú">
-                  ☰
-                </Typography.Link>
-              ) : null}
+                <Button
+                  type="text"
+                  icon={<MenuOutlined />}
+                  onClick={alternarMenuMovil}
+                  aria-label="Abrir menú"
+                />
+              ) : (
+                <Button
+                  type="text"
+                  icon={menuColapsado ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+                  onClick={alternarMenuColapsado}
+                  aria-label={menuColapsado ? 'Expandir menú' : 'Colapsar menú'}
+                />
+              )}
               <Typography.Text ellipsis>
                 <strong>{`Ver. ${version} · API ${versionApi}`}</strong> · {nombre}
               </Typography.Text>

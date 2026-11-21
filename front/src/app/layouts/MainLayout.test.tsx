@@ -26,9 +26,29 @@ describe('MainLayout', () => {
     expect(screen.queryByText('Préstamos')).toBeNull()
   })
 
-  it('colapsa el menú lateral con el disparador', async () => {
+  it('colapsa y expande el menú lateral con el botón de la cabecera', async () => {
     const { container } = renderizarEnRuta(<MainLayout>x</MainLayout>, '/catalogo/general')
-    await userEvent.click(container.querySelector('.ant-layout-sider-trigger') as HTMLElement)
+    // Sin el disparador de antd, que va fijo al fondo de la ventana y tapaba las últimas opciones.
+    expect(container.querySelector('.ant-layout-sider-trigger')).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Colapsar menú' }))
     expect(useUiStore.getState().menuColapsado).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Expandir menú' }))
+    expect(useUiStore.getState().menuColapsado).toBe(false)
+  })
+
+  it('la lista de opciones se desplaza dentro del menú, con el logo fijo arriba', () => {
+    renderizarEnRuta(<MainLayout>x</MainLayout>, '/catalogo/general')
+    const lista = screen.getByTestId('menu-desplazable')
+    expect(lista).toHaveStyle({ overflowY: 'auto', minHeight: '0' })
+    expect(lista.querySelector('.ant-menu')).not.toBeNull()
+    expect(lista.querySelector('img')).toBeNull()
+  })
+
+  it('en móvil el botón de la cabecera abre el cajón del menú', async () => {
+    useUiStore.setState({ esMovil: true })
+    renderizarEnRuta(<MainLayout>x</MainLayout>, '/catalogo/general')
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir menú' }))
+    expect(useUiStore.getState().menuMovilAbierto).toBe(true)
   })
 })
