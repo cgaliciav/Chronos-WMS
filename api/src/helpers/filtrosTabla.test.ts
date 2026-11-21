@@ -1,4 +1,4 @@
-import { andWhereIn, columnaSegura, combinarFiltros, construirFiltros, direccionSegura, literalSeguro, textoBusquedaBooleana } from "./filtrosTabla";
+import { andWhereIn, condicionBusquedaTexto, columnaSegura, combinarFiltros, construirFiltros, direccionSegura, literalSeguro, terminosBusqueda } from "./filtrosTabla";
 
 describe("construirFiltros", () => {
   it("devuelve vacío sin filtros", () => {
@@ -97,11 +97,43 @@ describe("literalSeguro", () => {
   });
 });
 
-describe("textoBusquedaBooleana", () => {
-  it("quita operadores del modo booleano y escapa", () => {
-    expect(textoBusquedaBooleana("Artículo') OR 1=1 --")).toBe("'Artículo\\' OR 1=1'"); // el `-` es operador booleano y se quita
-    expect(textoBusquedaBooleana("  cable*  hdmi ")).toBe("'cable* hdmi'");
-    expect(textoBusquedaBooleana("()")).toBeNull();
-    expect(textoBusquedaBooleana(undefined)).toBeNull();
+describe("terminosBusqueda", () => {
+  it("parte en palabras de letras y dígitos, en minúsculas y sin repetir", () => {
+    expect(terminosBusqueda("  Cable*  HDMI cable ")).toEqual(["cable", "hdmi"]);
+    expect(terminosBusqueda("Artículo') OR 1=1 --")).toEqual(["artículo"]);
+    expect(terminosBusqueda('+-<>()~"@*')).toEqual([]);
+    expect(terminosBusqueda(undefined)).toEqual([]);
+  });
+
+  it("descarta palabras vacías y de un carácter, salvo que no quede otra cosa", () => {
+    expect(terminosBusqueda("cable de red para la TV")).toEqual(["cable", "red", "tv"]);
+    expect(terminosBusqueda("HDMI-2.0")).toEqual(["hdmi"]);
+    expect(terminosBusqueda("de la")).toEqual(["de", "la"]);
+  });
+
+  it("limita el número de palabras", () => {
+    expect(terminosBusqueda("uno1 dos2 tres3 cuatro4 cinco5 seis6 siete7 ocho8 nueve9 diez10")).toHaveLength(8);
+  });
+});
+
+describe("condicionBusquedaTexto", () => {
+  const columnas = ["producto.titulo", "producto.descripcion"];
+
+  it("exige cada palabra, como prefijo, en alguna de las columnas", () => {
+    expect(condicionBusquedaTexto(columnas, "cab hdm")).toBe(
+      "(MATCH(producto.titulo) AGAINST ('+cab*' IN BOOLEAN MODE) OR MATCH(producto.descripcion) AGAINST ('+cab*' IN BOOLEAN MODE))" +
+        " AND (MATCH(producto.titulo) AGAINST ('+hdm*' IN BOOLEAN MODE) OR MATCH(producto.descripcion) AGAINST ('+hdm*' IN BOOLEAN MODE))"
+    );
+  });
+
+  it("busca con LIKE las palabras que no caben en el índice FULLTEXT", () => {
+    expect(condicionBusquedaTexto(["producto.titulo"], "tv")).toBe("(producto.titulo LIKE '%tv%')");
+  });
+
+  it("no deja pasar comillas ni operadores, y devuelve null si no hay nada que buscar", () => {
+    expect(condicionBusquedaTexto(["producto.titulo"], "cable') OR 1=1 --")).toBe("(MATCH(producto.titulo) AGAINST ('+cable*' IN BOOLEAN MODE))");
+    expect(condicionBusquedaTexto(columnas, "()")).toBeNull();
+    expect(condicionBusquedaTexto(columnas, undefined)).toBeNull();
+    expect(() => condicionBusquedaTexto(["titulo) OR (1=1"], "cable")).toThrow();
   });
 });

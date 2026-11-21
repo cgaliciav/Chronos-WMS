@@ -70,7 +70,7 @@ export const crearGrupoDetalle = async (
  */
 export const crearArticulo = async (
   api: ReturnType<typeof clienteAdmin>,
-  opciones: { grupoId: number; cantidad?: number; movimientoTipoId?: 15 | 14 | 1 | 2; precio?: number; codigo?: string; proyectoId?: number; productoTipoId?: number }
+  opciones: { grupoId: number; cantidad?: number; movimientoTipoId?: 15 | 14 | 1 | 2; precio?: number; codigo?: string; proyectoId?: number; productoTipoId?: number; titulo?: string; descripcion?: string }
 ) => {
   const codigo = opciones.codigo ?? codigoUnico();
   const cantidad = opciones.cantidad ?? 1;
@@ -83,8 +83,8 @@ export const crearArticulo = async (
     precioUnitario: precio,
     precioTotal: precio * cantidad,
     bodegaId: SEMILLA.bodegaId,
-    titulo: `Artículo ${codigo}`,
-    descripcion: `Artículo de prueba ${codigo}`,
+    titulo: opciones.titulo ?? `Artículo ${codigo}`,
+    descripcion: opciones.descripcion ?? `Artículo de prueba ${codigo}`,
     areaId: SEMILLA.areaId,
     moneda: "MXP",
     productoTipoId: opciones.productoTipoId ?? SEMILLA.productoTipoId,

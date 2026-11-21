@@ -9,6 +9,27 @@ La versión vive en `package.json` (la devuelve `/auth/version`, y Sentry la usa
 `desplegar.sh` publica una versión `X.Y.Z-d` como `X.Y.Z` y, si ya no lleva sufijo, sube el parche. Contrato con el
 front: [`docs/api/endpoints.md`](../docs/api/endpoints.md). Plan: [`docs/planes/02-api-relacion-movimientos.md`](../docs/planes/02-api-relacion-movimientos.md).
 
+## [2.96.0-d] - Sin publicar
+
+Búsqueda de texto del catálogo más precisa y bandera para que el front cierre la sesión caducada. El front v4.15.1
+aprovecha la bandera (con un API anterior reconoce los mismos casos por el mensaje).
+
+### Añadido
+
+- Los `401` de sesión (token ausente, inválido o expirado, y sesión cerrada) llevan `sesionInvalida: true` en el cuerpo.
+  Los demás `401` (falta de rol, login incorrecto) no cambian.
+- Pruebas de integración de la búsqueda de texto (`test/busquedaTexto.int.test.ts`): varias palabras, prefijos,
+  mayúsculas, acentos, ñ, palabras cortas y signos, contra MariaDB.
+
+### Cambiado
+
+- **Búsqueda de texto del catálogo** (`list-catalog-general`, `-deregister`, `-project` y `create-list-from-catalog*`):
+  ahora exige **todas** las palabras (antes bastaba una: "cable hdmi" devolvía todo lo que tuviera "cable" o "hdmi"),
+  cada una en el título o en la descripción y como comienzo de palabra ("cab hdm" encuentra "Cable HDMI"). Ignora
+  artículos y preposiciones ("cable de red"), y las palabras de dos caracteres ("tv", "4k"), que el índice FULLTEXT no
+  guarda y antes no devolvían nada, se buscan con `LIKE`. Sin cambios de esquema (`helpers/filtrosTabla.ts`:
+  `condicionBusquedaTexto` sustituye a `textoBusquedaBooleana`).
+
 ## [2.95.0-d] - Sin publicar
 
 Cola de reportes y generación en un proceso aparte con recursos limitados (decisión 27). Sin cambios en el front.

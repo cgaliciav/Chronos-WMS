@@ -6,7 +6,7 @@ import { InventarioActual, InventarioDisponible } from "../entity/InventarioActu
 import { Operacion } from "../entity/Operacion";
 import { Producto } from "../entity/Producto";
 import { AppError } from "../helpers/errorClases";
-import { andWhereIn, textoBusquedaBooleana } from "../helpers/filtrosTabla";
+import { andWhereIn, condicionBusquedaTexto } from "../helpers/filtrosTabla";
 import { idSeguro, idsSeguros, parametro, parametroOpcional } from "../helpers/ids";
 import CommonController, { ResultadoTabla } from "./common/Common.Controller";
 import InventarioActualHistoricoController from "./InventarioActualHistorico.Controller";
@@ -66,6 +66,9 @@ const queryBusquedaOperacion = () => {
 
 }
 
+/** Columnas de `producto` con índice FULLTEXT (uno por columna) en las que busca el catálogo. */
+const COLUMNAS_TEXTO_PRODUCTO = ["producto.titulo", "producto.descripcion"];
+
 const queryBusquedaCatalogo = ({
     textoBusqueda,
     areasIds,
@@ -77,18 +80,14 @@ const queryBusquedaCatalogo = ({
     andWhereIn(query, "area.id", idsSeguros(areasIds ?? [], "areasIds"), "areasIds");
     andWhereIn(query, "inventarioActual.disponible", estados ?? [], "estados");
 
-    const texto = textoBusquedaBooleana(textoBusqueda);
+    const texto = condicionBusquedaTexto(COLUMNAS_TEXTO_PRODUCTO, textoBusqueda);
     if (texto !== null) {
-        // Búsqueda de texto completo con el literal ESCAPADO por el driver y sin operadores booleanos sueltos
-        // (antes se interpolaba sin escapar: hallazgo C2). MariaDB no admite parámetros preparados dentro de AGAINST(...).
+        // Búsqueda de texto completo: todas las palabras, por comienzo de palabra, en título o descripción. Los
+        // literales van ESCAPADOS por el driver (hallazgo C2): MariaDB no admite parámetros dentro de AGAINST(...).
         const subquery = AppDataSource.getRepository(Producto)
             .createQueryBuilder("producto")
             .select("producto.id")
-            .where(new Brackets(qb =>
-                qb
-                    .where(`MATCH(producto.titulo) AGAINST (${texto} IN BOOLEAN MODE)`)
-                    .orWhere(`MATCH(producto.descripcion) AGAINST (${texto} IN BOOLEAN MODE)`)
-            ));
+            .where(texto);
         query.andWhere('producto.id IN (' + subquery.getQuery() + ')');
     }
 
@@ -138,12 +137,9 @@ const queryBusquedaProyecto = ({
     andWhereIn(query, "bodega.id", idsSeguros(bodegaIds ?? [], "bodegaIds"), "bodegaIds");
     andWhereIn(query, "movimientoTipo.id", idsSeguros(movimientosTipoIds ?? [], "movimientosTipoIds"), "movimientosTipoIds");
     aplicarAlcance(query, alcance);
-    const texto = textoBusquedaBooleana(textoBusqueda);
+    const texto = condicionBusquedaTexto(COLUMNAS_TEXTO_PRODUCTO, textoBusqueda);
     if (texto !== null) {
-        query.andWhere(new Brackets(qb =>
-            qb.where(`MATCH(producto.titulo) AGAINST (${texto} IN BOOLEAN MODE)`)
-                .orWhere(`MATCH(producto.descripcion) AGAINST (${texto} IN BOOLEAN MODE)`)
-        ));
+        query.andWhere(`(${texto})`);
     }
 
     return query;

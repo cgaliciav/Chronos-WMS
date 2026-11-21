@@ -32,13 +32,19 @@ export const olvidarSesion = (sesionId: number) => {
   sesionesVigentes.delete(Number(sesionId));
 };
 
+/**
+ * 401 de sesión (token ausente, inválido, expirado o de una sesión cerrada). El front los reconoce por
+ * `sesionInvalida: true` y cierra la sesión; los demás 401 (falta de rol, login) no llevan la bandera.
+ */
+const errorDeSesion = (mensaje: string) => new AppError(mensaje, 401, { sesionInvalida: true });
+
 const exigirSesionVigente = async (sesionId: number) => {
   const vista = sesionesVigentes.get(sesionId);
   if (vista !== undefined && Date.now() - vista < VIGENCIA_CACHE_MS) return;
   const [sesion] = await AppDataSource.query("SELECT fechaFin FROM sesion WHERE id = ?", [sesionId]);
   if (!sesion || sesion.fechaFin !== null) {
     sesionesVigentes.delete(sesionId);
-    throw new AppError("Sesión terminada. Inicia sesión de nuevo", 401);
+    throw errorDeSesion("Sesión terminada. Inicia sesión de nuevo");
   }
   if (sesionesVigentes.size > 10_000) sesionesVigentes.clear();
   sesionesVigentes.set(sesionId, Date.now());
@@ -52,11 +58,11 @@ export const ERROR_CAMBIO_PENDIENTE = "Debes cambiar tu contraseña temporal ant
 
 const verificarYRenovar = async (token: string | undefined, req: Request, res: Response) => {
   if (!token) {
-    throw new AppError("Token requerido", 401);
+    throw errorDeSesion("Token requerido");
   }
   const jwtPayload = jwt.verify(token, secreto(), { algorithms: ["HS256"] }) as unknown as jwtPaylodType;
   if (!Number.isInteger(jwtPayload.si)) {
-    throw new AppError("Token inválido", 401);
+    throw errorDeSesion("Token inválido");
   }
   await exigirSesionVigente(jwtPayload.si);
   if (jwtPayload.cp && !rutaPermitidaConCambioPendiente(req.method, req.baseUrl + req.path)) {
@@ -75,7 +81,7 @@ export const checkJwt = async (req: Request, res: Response, next: NextFunction) 
     await verificarYRenovar(req.headers["auth"] as string | undefined, req, res);
     next();
   } catch (error) {
-    next(esErrorDeToken(error) ? new AppError("Token inválido", 401) : error);
+    next(esErrorDeToken(error) ? errorDeSesion("Token inválido") : error);
   }
 };
 
@@ -96,7 +102,7 @@ export const checkJwtArchivos = async (req: Request, res: Response, next: NextFu
     await verificarYRenovar(token, req, res);
     next();
   } catch (error) {
-    next(esErrorDeToken(error) ? new AppError("Token inválido", 401) : error);
+    next(esErrorDeToken(error) ? errorDeSesion("Token inválido") : error);
   }
 };
 
@@ -109,6 +115,6 @@ export const checkJwtConsulta = async (req: Request, res: Response, next: NextFu
     await verificarYRenovar(tokenDeCabeceraOConsulta(req), req, res);
     next();
   } catch (error) {
-    next(esErrorDeToken(error) ? new AppError("Token inválido", 401) : error);
+    next(esErrorDeToken(error) ? errorDeSesion("Token inválido") : error);
   }
 };

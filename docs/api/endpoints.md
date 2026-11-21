@@ -22,6 +22,13 @@ del usuario. `ADMIN` = `ADMINISTRADOR` (siempre incluido salvo que se indique). 
 - Handlers sin implementar (`/reports/by-use`, `/by-group-detail`, `/by-invoice`, `/by-inventory`,
   `/current-inventory/list-catalog-invoices`) responden `501`.
 - Token sin firma válida o ausente → `401`; registro inexistente → `404 REGISTRO NO ENCONTRADO`.
+- ⚠ Los `401` de sesión (token ausente, inválido o expirado, y sesión cerrada) llevan **`sesionInvalida: true`** en el
+  cuerpo (`{ code, message, sesionInvalida: true }`, API v2.96.0): el front cierra la sesión al recibirlos. Los demás
+  `401` (falta de rol, login incorrecto) no la llevan y no cierran la sesión.
+- ⚠ `textoBusqueda` de `list-catalog-{general,deregister,project}` (y de `groups/create-list-from-catalog*`) exige
+  **todas** las palabras (API v2.96.0; antes bastaba una): cada palabra puede estar en el título o en la descripción y
+  vale como comienzo de palabra (`cab hdm` encuentra "Cable HDMI"). No distingue mayúsculas ni acentos, ignora
+  artículos y preposiciones, y los signos solo separan palabras (ya no hay operadores `+ - *`).
 - Las columnas `numeric` (`cantidad`, `cantidadAlmacen`, precios, totales) llegan como **número** en el JSON (antes string `"5.0000"`).
 
 **Cambios de v2.95.0 (decisión 27, cola de reportes):** `POST /reports/by-group`, `/by-project`, `/by-supplier` y

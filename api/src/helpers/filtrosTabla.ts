@@ -152,17 +152,58 @@ export const andWhereIn = <T extends ObjectLiteral>(qb: SelectQueryBuilder<T>, c
 
 /**
  * Literal SQL escapado con el driver (comillas incluidas). Úsalo SOLO donde MariaDB no admite parámetros
- * preparados, p. ej. `MATCH(...) AGAINST (${literalSeguro(texto)} IN BOOLEAN MODE)`.
+ * preparados, p. ej. dentro de `MATCH(...) AGAINST (...)` (ver `condicionBusquedaTexto`).
  */
 export const literalSeguro = (valor: string): string => escape(String(valor));
 
 /**
- * Prepara un texto para `MATCH ... AGAINST (... IN BOOLEAN MODE)`: quita los operadores del modo booleano
- * (`+ - < > ( ) ~ " @`) que, desbalanceados, hacen fallar el analizador de MariaDB, y devuelve el literal
- * ya escapado. Devuelve `null` si no queda nada que buscar.
+ * Palabras que no aportan a una búsqueda: artículos y preposiciones en español, más la lista de palabras vacías
+ * por defecto de InnoDB (no están en el índice FULLTEXT, así que exigirlas dejaría la búsqueda sin resultados).
  */
-export const textoBusquedaBooleana = (texto: unknown): string | null => {
-  if (typeof texto !== "string") return null;
-  const limpio = texto.replace(/[+\-<>()~"@]/g, " ").replace(/\s+/g, " ").trim();
-  return limpio.length === 0 ? null : literalSeguro(limpio);
+const PALABRAS_VACIAS = new Set([
+  "de", "del", "la", "el", "los", "las", "un", "una", "unos", "unas", "y", "o", "en", "con", "para", "por", "al",
+  "a", "about", "an", "are", "as", "at", "be", "by", "com", "for", "from", "how", "i", "in", "is", "it", "of", "on",
+  "or", "that", "the", "this", "to", "was", "what", "when", "where", "who", "will", "with", "und", "www",
+]);
+
+/** Máximo de palabras que se exigen en una búsqueda (cada una añade una condición). */
+const MAXIMO_TERMINOS = 8;
+
+/** `innodb_ft_min_token_size` por defecto: las palabras más cortas no entran al índice FULLTEXT. */
+const LARGO_MINIMO_FULLTEXT = 3;
+
+/**
+ * Parte un texto de búsqueda en palabras: solo letras y dígitos (los signos, incluidos los operadores del modo
+ * booleano `+ - < > ( ) ~ " @ *`, separan palabras), en minúsculas, sin repetidas, sin palabras vacías ni de un solo
+ * carácter. Si solo había palabras vacías se devuelven tal cual, para que "de" no equivalga a "sin filtro".
+ */
+export const terminosBusqueda = (texto: unknown): string[] => {
+  if (typeof texto !== "string") return [];
+  const palabras = texto.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((p) => p.length > 0);
+  const utiles = palabras.filter((p) => p.length > 1 && !PALABRAS_VACIAS.has(p));
+  return [...new Set(utiles.length > 0 ? utiles : palabras)].slice(0, MAXIMO_TERMINOS);
+};
+
+/**
+ * Condición SQL de búsqueda de texto sobre columnas con índice FULLTEXT (uno por columna): exige **todas** las
+ * palabras y cada una puede estar en cualquiera de las columnas, como comienzo de palabra ("cab hdm" encuentra
+ * "Cable HDMI"). Las palabras de menos de 3 caracteres ("tv", "4k") no están en el índice y se buscan con LIKE.
+ * Los literales van escapados por el driver (MariaDB no admite parámetros dentro de `AGAINST`) y solo contienen
+ * letras y dígitos. Devuelve `null` si no hay nada que buscar.
+ */
+export const condicionBusquedaTexto = (columnas: string[], texto: unknown): string | null => {
+  for (const columna of columnas) {
+    if (!esIdentificadorSeguro(columna)) throw new AppError(`Columna inválida: ${columna}`, 400);
+  }
+  const terminos = terminosBusqueda(texto);
+  if (terminos.length === 0 || columnas.length === 0) return null;
+  return terminos
+    .map((termino) => {
+      const porColumna =
+        termino.length >= LARGO_MINIMO_FULLTEXT
+          ? columnas.map((c) => `MATCH(${c}) AGAINST (${literalSeguro(`+${termino}*`)} IN BOOLEAN MODE)`)
+          : columnas.map((c) => `${c} LIKE ${literalSeguro(`%${termino}%`)}`);
+      return `(${porColumna.join(" OR ")})`;
+    })
+    .join(" AND ");
 };
