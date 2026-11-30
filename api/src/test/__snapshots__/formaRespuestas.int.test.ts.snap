@@ -1035,6 +1035,7 @@ exports[`fase 6 · forma de las respuestas coinciden con la instantánea grabada
     "filtered": "number",
     "pagination": {
       "current": "number",
+      "fueraDeAlcance": "number",
       "pageSize": "number",
       "total": "number",
       "totalItems": "number",

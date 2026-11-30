@@ -194,10 +194,10 @@ principal; sin `sortField`, orden por su `id`.
 | POST | `/groups/new-details` | GRUPOS-NUEVODETALLE | grupo con `GrupoDetalle` (`proyectoId, movimientoTipoId, usuariosIds, nombre`) |
 | POST | `/groups/new-purchase` | GRUPOS-NUEVOCOMPRA | grupo de compra con `FacturaDetalle` |
 | PUT | `/groups/edit-details` · `/edit-purchase` | GRUPOS-EDITARDETALLE · -EDITARCOMPRA | edita cabecera y propaga proyecto/usuarios a las operaciones |
-| POST | `/groups/activity-list-by-group` | GRUPOS-LISTAMOVIMIENTOS | movimientos de un grupo (`filters.grupos_id`) |
+| POST | `/groups/activity-list-by-group` | GRUPOS-LISTAMOVIMIENTOS | movimientos de un grupo (`grupoId`). Solo los de las áreas y almacenes del usuario: `total`/`totalItems` cuentan lo visible y `pagination.fueraDeAlcance` (API v2.97.0) cuántos quedan fuera |
 | POST | `/groups/active-activity-list` | GRUPOS-LISTAMOVIMIENTOSACTIVOS | salidas con saldo pendiente según `v_movimiento_saldo` (+ heurística anterior para inventarios legados); cada fila trae `saldoPendiente` (`proyectoId, usuariosIds, areasIds`) |
 | PUT | `/groups/activity` | GRUPOS-MOVIMIENTONUEVO | **registra operación** sobre un artículo existente: `{codigo, cantidad, movimientoTipoId?, proyectoId, usuariosIds, grupoId, relaciones?, strict?}` → `MovimientoService.registrarOperacion` (sin tipo: línea de listado, `Movimiento.guardar`) |
-| PUT | `/groups/activity-purchase` | GRUPOS-MOVIMIENTONUEVOCOMPRA | crea producto + inventario + movimiento en una transacción (tipos 15 compra, 14/1/2 alta) |
+| PUT | `/groups/activity-purchase` | GRUPOS-MOVIMIENTONUEVOCOMPRA | crea producto + inventario + movimiento en una transacción (tipos 15 compra, 14/1/2 alta). `403` si `areaId` no es un área asignada al usuario (API v2.97.0; igual en `/groups/activity-transform` y `PUT /item/edit` al cambiar de área) |
 | PUT | `/groups/activity-add-transaction` | GRUPOS-MOVIMIENTOAGREGAROPERACION | añade operación a un movimiento sin operación `{movimientoId, movimientoTipoId, proyectoId, usuariosIds, relaciones?, strict?}` |
 | DELETE | `/groups/activity` | GRUPOS-QUITARMOVIMIENTO | deshace un movimiento `{movimientoId}` → `MovimientoService.deshacer` (409 si es origen de otros) |
 | POST | `/groups/create-list-from-{group,catalog,catalog-codes,catalog-deregister,catalog-projects,catalog-invoices,active-activity-list,report-use,report-activity}` | GRUPOS-CREARLISTADE* | crea un grupo libre copiando movimientos de otra fuente |

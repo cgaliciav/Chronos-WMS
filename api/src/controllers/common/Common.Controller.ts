@@ -24,6 +24,8 @@ interface PaginacionANTD {
   pageSize: number;
   total: number; // total filtrado
   totalItems: number;
+  /** Solo en listados de movimientos: registros del listado que el usuario no ve por su área o almacén. */
+  fueraDeAlcance?: number;
 }
 interface ResultadoTabla {
   results: (Usuario | Area | Bodega | Grupo | Proyecto | Proveedor | Rol | any)[];

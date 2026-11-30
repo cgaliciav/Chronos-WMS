@@ -129,3 +129,14 @@ export const exigirProyectoPermitido = (alcance: Alcance | undefined | null, pro
     throw new AppError("SOLO PUEDE OPERAR CON LAS PRODUCCIONES QUE TIENE ASIGNADAS", 403);
   }
 };
+
+/**
+ * Un artículo solo se da de alta (o se mueve) a un área que el usuario tiene asignada: los listados filtran por
+ * las áreas del usuario, así que en otra área dejaría de verlo. Sin áreas asignadas no hay filtro ni restricción.
+ */
+export const exigirAreaPermitida = (usuarioAreas: number[] | undefined | null, areaId: number | string | null | undefined) => {
+  if (!usuarioAreas || usuarioAreas.length === 0) return;
+  if (areaId === null || areaId === undefined || !usuarioAreas.includes(Number(areaId))) {
+    throw new AppError("SOLO PUEDE USAR LAS ÁREAS QUE TIENE ASIGNADAS", 403);
+  }
+};
