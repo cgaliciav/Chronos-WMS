@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Form, Button, Select, Input, Skeleton, InputNumber, Row } from 'antd'
 import { mapeoOpciones } from 'helpers/funcionesExtras'
 import AreaPeticiones from 'services/axios/areas'
 import BodegaPeticiones from 'services/axios/bodegas'
+import UsuarioPeticiones from 'services/axios/usuarios'
 import type { ElementoListado } from 'services/axios'
 import { OPCIONES_PRODUCTO_TIPO, PRODUCTO_TIPO } from 'types/api'
 import type { Numerico } from 'types/api'
@@ -117,17 +118,32 @@ const FormaEdicionArticulo = ({
 }: FormaEdicionArticuloProps) => {
   const [habilitadoInterno, setHabilitadoInterno] = useState(false)
   const [listadoBodegas, setListadoBodegas] = useState<ElementoListado[]>([])
-  const [listadoAreas, setListadoAreas] = useState<ElementoListado[]>([])
+  const [areasUsuario, setAreasUsuario] = useState<ElementoListado[]>([])
+  const [todasLasAreas, setTodasLasAreas] = useState<ElementoListado[]>([])
   const [form] = Form.useForm<ValoresArticulo>()
   const monedas = useMonedas()
+  // Solo se ofrecen las áreas asignadas al usuario: los listados filtran por ellas, así que un artículo creado en
+  // otra área dejaría de verlo. Al editar se conserva además el área actual del artículo, aunque no sea suya.
+  const areaInicial = valoresIniciales?.area
+  const listadoAreas = useMemo(() => {
+    const actual = todasLasAreas.find(
+      area => area.id === areaInicial && !areasUsuario.some(propia => propia.id === area.id),
+    )
+    return actual ? [...areasUsuario, actual] : areasUsuario
+  }, [areasUsuario, todasLasAreas, areaInicial])
 
   useEffect(() => {
     setHabilitadoInterno(false)
-    Promise.all([BodegaPeticiones.listadoSimple(), AreaPeticiones.listadoSimple()])
+    Promise.all([
+      BodegaPeticiones.listadoSimple(),
+      UsuarioPeticiones.obtenerAreas(),
+      AreaPeticiones.listadoSimple(),
+    ])
       .then(resp => {
         if (resp !== undefined) {
-          const [bodegas, areas] = resp
-          setListadoAreas(areas)
+          const [bodegas, areasUsuario, todasLasAreas] = resp
+          setAreasUsuario(areasUsuario ?? [])
+          setTodasLasAreas(todasLasAreas ?? [])
           setListadoBodegas(bodegas)
         }
       })

@@ -15,6 +15,19 @@ Los códigos `F<n>` remiten a [`docs/hallazgos-codigo.md`](../docs/hallazgos-cod
 
 Pendiente: fase 7 del plan 01 (pruebas e2e con Playwright, CI y cobertura).
 
+## [4.15.2-d] - Sin publicar
+
+Áreas del usuario en compras y altas (hallazgo F47). El aviso del pie necesita el API v2.97.0; con uno anterior no se
+muestra.
+
+### Corregido
+
+- **F47:** el formulario de artículo (compras, altas y edición) ofrecía todas las áreas, también las que el usuario no
+  tiene asignadas: el artículo se guardaba y desaparecía de su listado. Ahora solo ofrece sus áreas (al editar conserva
+  además el área actual del artículo).
+- El pie del listado de una operación avisa aparte de los artículos que quedan fuera por área o almacén («Este listado
+  tiene 1 artículo más, en un área o almacén que no tienes asignado») en lugar de llamarlos «filtrados».
+
 ## [4.15.1-d] - Sin publicar
 
 Correcciones encontradas al usar el sistema (hallazgos F43-F46 y M41). Funciona con el API v2.95.0; con el API

@@ -38,6 +38,8 @@ export interface PaginacionTabla {
   pageSize: number
   total?: number
   totalItems?: number
+  /** Registros del listado que el usuario no ve por su área o almacén (API v2.97.0). */
+  fueraDeAlcance?: number
 }
 
 /** Valor de un `Select` con `labelInValue` (usuarios responsables, proveedor). */
