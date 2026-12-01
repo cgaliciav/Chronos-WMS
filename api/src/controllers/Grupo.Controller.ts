@@ -30,7 +30,7 @@ import { autogenerarCodigo, autogenerarCodigos } from "./ProductoClave.Controlle
 /** `precio_tipo` 2 = COMPRA ORIGEN: el precio original del artículo (decisión 13). */
 const PRECIO_TIPO_COMPRA_ORIGEN = 2;
 import { ModoVisibilidad } from "../entity/common/ModoVisibilidad";
-import { Alcance, alcanceDe, exigirMovimientoVisible, exigirProyectoPermitido, sqlAlcance } from "../services/alcance";
+import { Alcance, alcanceDe, exigirAreaPermitida, exigirMovimientoVisible, exigirProyectoPermitido, sqlAlcance } from "../services/alcance";
 
 // Filtros de las tablas antd, parametrizados (hallazgos C1/C3). Las llaves traen alias ("grupo.nombre", "proyecto.id").
 const condicionesWhereAnd = (filters: any) => construirFiltros(filters, { textuales: /nombre|barras|titulo/, fechas: /fecha/ });
@@ -405,25 +405,27 @@ class GrupoController {
   ) => {
     //el Id de grupo debe venir en los filters....
     const { grupoId, ...body } = req.body;
-    const { usuarioBodegas, usuarioAreas } = res.locals;
-    if (body.filters === undefined) {
-      body.filters = {};
-    }
+    const { usuarioBodegas = [], usuarioAreas = [] } = res.locals as { usuarioBodegas?: number[]; usuarioAreas?: number[] };
+    const delGrupo = () => funcionQueryListadoMovimientos(alcanceDe(res.locals)).where("grupo.id=:grupoId", { grupoId });
+    // Las áreas y almacenes del usuario son permisos, no filtros de la tabla: van en la consulta base para que el
+    // total no los cuente como «filtrados» (antes se metían en `filters` y el pie decía «1 filtrados (2 totales)»
+    // sin que hubiera filtro que quitar). Sin áreas o almacenes asignados no se restringe, como antes.
+    const visibles = () => {
+      const qry = delGrupo();
+      if (usuarioAreas.length > 0) qry.andWhere("area.id IN (:...areasUsuario)", { areasUsuario: usuarioAreas });
+      if (usuarioBodegas.length > 0) qry.andWhere("bodega.id IN (:...bodegasUsuario)", { bodegasUsuario: usuarioBodegas });
+      return qry;
+    };
+    const hayRestriccion = usuarioAreas.length > 0 || usuarioBodegas.length > 0;
 
-    body["filters"]["area.id"] = usuarioAreas;
-    body["filters"]["bodega.id"] = usuarioBodegas;
-
-    CommonController.listaTablaQryAnd(
-      body,
-      () => {
-        return funcionQueryListadoMovimientos(alcanceDe(res.locals)).where("grupo.id=:grupoId", {
-          grupoId,
-        });
-      },
-      condicionesWhereAnd
-    )
-      .then((respuesta) => {
-        res.json(respuesta);
+    Promise.all([
+      CommonController.listaTablaQryAnd(body, visibles, condicionesWhereAnd),
+      hayRestriccion ? delGrupo().getCount() : Promise.resolve(null),
+    ])
+      .then(([respuesta, enElListado]) => {
+        // Cuántos registros del listado no ve el usuario por su área o almacén: el front lo avisa aparte.
+        const fueraDeAlcance = enElListado === null ? 0 : Math.max(0, enElListado - respuesta.pagination.totalItems);
+        res.json({ ...respuesta, pagination: { ...respuesta.pagination, fueraDeAlcance } });
       })
       .catch((error) => next(error));
   };
@@ -1140,6 +1142,7 @@ class GrupoController {
         throw new AppError("Tipo de movimiento inválido", 400);
       }
       exigirProyectoPermitido(alcanceDe(res.locals), proyectoId);
+      exigirAreaPermitida(res.locals.usuarioAreas, areaId);
       const codigos = productoCodigos ?? [await autogenerarCodigo()];
       // Producto, inventario y primera operación en UNA transacción (hallazgos C7 y M10).
       const movimiento = await MovimientoService.enTransaccion(async (manager) => {
@@ -1200,6 +1203,12 @@ class GrupoController {
            FROM inventario_actual ia INNER JOIN producto p ON p.id = ia.productoId WHERE ia.id = ?`,
         [original.id]
       );
+      // El área del original siempre se puede heredar; una distinta debe ser de las asignadas al usuario.
+      for (const nuevo of productos) {
+        if (nuevo.areaId !== undefined && nuevo.areaId !== null && Number(nuevo.areaId) !== Number(base.areaId)) {
+          exigirAreaPermitida(res.locals.usuarioAreas, nuevo.areaId);
+        }
+      }
       const productoOriginal = await AppDataSource.getRepository(Producto).findOne({
         where: { id: Number(base.productoId) },
         relations: { productoPrecios: { precioTipo: true } },

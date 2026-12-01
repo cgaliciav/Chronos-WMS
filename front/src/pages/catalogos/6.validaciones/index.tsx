@@ -47,6 +47,8 @@ const CatalogoValidaciones = () => {
   }, [])
 
   const handleFinish = (values: BusquedaGeneral) => {
+    // Búsqueda nueva: vuelve a la página 1 (la búsqueda recuperada al montar conserva su página).
+    setPagination(actual => ({ ...actual, current: 1 }))
     setBusqueda({ ...values })
   }
 

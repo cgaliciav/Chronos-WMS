@@ -10,7 +10,7 @@ import CommonController from "./common/Common.Controller";
 import ProductoCaracteristicaController from "./ProductoCaracteristica.Controller";
 import ProductoClaveController from "./ProductoClave.Controller";
 import ProductoPrecioController from "./ProductoPrecio.Controller";
-import { alcanceDe, exigirProductoVisible } from "../services/alcance";
+import { alcanceDe, exigirAreaPermitida, exigirProductoVisible } from "../services/alcance";
 
 const crearBaseProducto = async (
   titulo: string,
@@ -195,6 +195,8 @@ class ProductoController {
         relations: { area: true, productoTipo: true },
         loadEagerRelations: false,
       });
+      // Cambiar el área solo se permite hacia una del usuario (conservar la actual siempre se puede).
+      if (Number(areaId) !== producto.area?.id) exigirAreaPermitida(res.locals.usuarioAreas, areaId);
       producto.area = await AppDataSource.getRepository(Area).findOneByOrFail({ id: idSeguro(areaId, "areaId") });
       // Sin `productoTipoId` se conserva el tipo. Cambiarlo altera cómo cuentan las existencias (decisión 18): un
       // consumible no deja unidades "fuera", así que solo se permite con todas las unidades en el almacén.

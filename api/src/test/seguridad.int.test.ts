@@ -123,8 +123,28 @@ describe("fase 2 · seguridad", () => {
       const despues = await supertest(app).get("/user/current").set("auth", token);
       expect(despues.status).toBe(401);
       expect(despues.body.message).toMatch(/Sesión terminada/);
+      expect(despues.body.sesionInvalida).toBe(true);
       // las demás sesiones siguen vigentes
       expect((await api.get("/user/current")).status).toBe(200);
+    });
+
+    it("los 401 de sesión llevan sesionInvalida; los de permisos y login, no", async () => {
+      const sinToken = await supertest(app).get("/user/current");
+      expect(sinToken.status).toBe(401);
+      expect(sinToken.body).toMatchObject({ message: "Token requerido", sesionInvalida: true });
+      const basura = await supertest(app).get("/user/current").set("auth", "no-es-un-jwt");
+      expect(basura.status).toBe(401);
+      expect(basura.body).toMatchObject({ message: "Token inválido", sesionInvalida: true });
+      const enConsulta = await supertest(app).get("/notifications/stream?auth=no-es-un-jwt");
+      expect(enConsulta.status).toBe(401);
+      expect(enConsulta.body.sesionInvalida).toBe(true);
+
+      const sinRol = await clienteOperador(app).get("/area/list-names");
+      expect(sinRol.status).toBe(401);
+      expect(sinRol.body.sesionInvalida).toBeUndefined();
+      const malLogin = await supertest(app).post("/auth/login").send({ c: SEMILLA.adminCorreo, p: "mala" });
+      expect(malLogin.status).toBe(401);
+      expect(malLogin.body.sesionInvalida).toBeUndefined();
     });
 
     it("el login limita intentos por IP", async () => {

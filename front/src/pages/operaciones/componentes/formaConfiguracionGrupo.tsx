@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Form, Button, Select, Input, Spin, Row, Col, DatePicker, Typography, Radio } from 'antd'
 import { mapeoOpciones, normalizeAndFilterOptions } from 'helpers/funcionesExtras'
+import { useRetardo } from 'helpers/useRetardo'
 import type { ElementoListado } from 'services/axios'
 import UsuarioPeticiones from 'services/axios/usuarios'
 import ProveedorPeticiones from 'services/axios/proveedores'
@@ -93,6 +94,8 @@ const FormaConfiguracionGrupo = ({
 
   // Antes del return temprano: los hooks deben llamarse en el mismo orden en cada render.
   const [form] = Form.useForm<ValoresConfiguracionGrupo>()
+  // Los selects de usuarios y proveedores buscan en el API: se espera a que el usuario deje de teclear.
+  const conRetardo = useRetardo()
 
   if (valoresIniciales.nombre === undefined) {
     return (
@@ -291,7 +294,7 @@ const FormaConfiguracionGrupo = ({
               notFoundContent={fetchingProveedor ? <Spin size="small" /> : null}
               filterOption={false}
               disabled={!habilitado}
-              onSearch={fetchSupplier}
+              onSearch={texto => conRetardo(() => fetchSupplier(texto))}
               onChange={handleChangeSupplier}
               style={{ width: '100%' }}
             >
@@ -470,7 +473,7 @@ const FormaConfiguracionGrupo = ({
               notFoundContent={fetching ? <Spin size="small" /> : null}
               filterOption={false}
               disabled={!habilitado}
-              onSearch={fetchUser}
+              onSearch={texto => conRetardo(() => fetchUser(texto))}
               onChange={handleChange}
               style={{ width: '100%' }}
             >

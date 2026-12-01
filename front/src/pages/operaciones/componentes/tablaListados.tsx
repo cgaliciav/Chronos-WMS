@@ -39,8 +39,9 @@ const TablaListados = ({
   useEffect(() => {
     if (movimientoTipoId !== undefined) {
       if (movimientoTipoId !== 0) {
+        // Otro tipo de movimiento es otro listado: página 1.
         pedirDatos({
-          pagination,
+          pagination: { ...pagination, current: 1 },
           sortField: 'grupo.id',
           sortOrder: 'descend',
         })

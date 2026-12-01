@@ -38,6 +38,34 @@ apiClient.interceptors.request.use(peticion => {
 
 interface CuerpoError {
   message?: string
+  /** El API (v2.96+) marca así los 401 de sesión: token ausente, inválido o expirado, y sesión cerrada. */
+  sesionInvalida?: boolean
+}
+
+/** Los mismos 401 de sesión en un API anterior a la bandera `sesionInvalida`. */
+const MENSAJES_SESION = /^(Token inválido|Token requerido|Sesión terminada)/
+
+const CLAVE_AVISO_SESION = 'sesion-terminada'
+
+let cerrarSesion: (() => void) | null = null
+
+/**
+ * Registra qué hacer cuando el API dice que la sesión ya no vale. Lo registra `stores/usuario.store` (que importa
+ * este módulo; al revés habría un ciclo de importaciones).
+ */
+export function alTerminarSesion(manejador: () => void): void {
+  cerrarSesion = manejador
+}
+
+/**
+ * ¿El API rechazó la petición porque la sesión ya no vale? Solo cuenta si la petición llevaba token: los demás 401
+ * (falta de un rol, contraseña incorrecta en el login) no cierran la sesión.
+ */
+function esSesionTerminada(error: AxiosError<CuerpoError>): boolean {
+  if (error.response?.status !== 401) return false
+  if (!error.config?.headers.get('auth')) return false
+  const { sesionInvalida, message } = error.response.data ?? {}
+  return sesionInvalida === true || MENSAJES_SESION.test(message ?? '')
 }
 
 apiClient.interceptors.response.use(
@@ -49,6 +77,19 @@ apiClient.interceptors.response.use(
   },
   (error: AxiosError<CuerpoError>) => {
     if (import.meta.env.DEV) console.log('error ApiClient', { error })
+    if (esSesionTerminada(error)) {
+      // Token inválido o caducado: se cierra la sesión local (el layout manda al login) con un solo aviso, aunque
+      // fallen varias peticiones a la vez. Al cerrar sesión a mano no hace falta avisar.
+      cerrarSesion?.()
+      if (!error.config?.url?.includes('auth/logout')) {
+        notification.error({
+          key: CLAVE_AVISO_SESION,
+          title: 'Tu sesión terminó',
+          description: 'Inicia sesión de nuevo para continuar.',
+        })
+      }
+      return Promise.reject(error)
+    }
     notification.error({ title: error.response?.data?.message ?? error.message })
     // Antes devolvía el error y la promesa se resolvía con él (hallazgo F1): ahora se rechaza y quien llama
     // decide con try/catch (la notificación ya se mostró aquí).

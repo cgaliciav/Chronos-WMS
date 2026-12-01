@@ -1,5 +1,5 @@
-import { useEffect, useState, type MouseEvent } from 'react'
-import { Table, Dropdown, Button, Tag, type TableProps } from 'antd'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { Table, Dropdown, Button, Tag, Typography, type TableProps } from 'antd'
 import { PrinterFilled, DownOutlined } from '@ant-design/icons'
 import { notification } from 'helpers/feedback'
 import ReportePeticiones from 'services/axios/reportes'
@@ -54,10 +54,15 @@ const TablaOperaciones = ({
       })
   }
 
+  const grupoAnteriorRef = useRef(grupoId)
+
   useEffect(() => {
+    // Otro listado empieza en la página 1; el refresco tras agregar o quitar un artículo conserva la página.
+    const cambioDeListado = grupoAnteriorRef.current !== grupoId
+    grupoAnteriorRef.current = grupoId
     if (grupoId !== 0) {
       pedirDatos({
-        pagination,
+        pagination: cambioDeListado ? { ...pagination, current: 1 } : pagination,
         sortField: 'movimiento.id',
         sortOrder: 'descend',
       })
@@ -125,12 +130,24 @@ const TablaOperaciones = ({
     const registroFinPagina =
       pagination.total !== undefined && finPagina > pagination.total ? pagination.total : finPagina
     const salida = `Registros ${registroIniciaPagina} al ${registroFinPagina}, de  ${pagination.total} `
+    const conteo =
+      pagination.total !== pagination.totalItems
+        ? salida.concat(` filtrados (${pagination.totalItems} totales)`)
+        : salida
 
-    if (pagination.total !== pagination.totalItems) {
-      return salida.concat(` filtrados (${pagination.totalItems} totales)`)
-    }
-
-    return salida
+    // Las áreas y almacenes del usuario son permisos, no filtros: lo que ocultan se avisa aparte.
+    const ocultos = pagination.fueraDeAlcance ?? 0
+    if (ocultos === 0) return conteo
+    return (
+      <>
+        {conteo}
+        <Typography.Text type="warning" style={{ display: 'block' }}>
+          {ocultos === 1
+            ? 'Este listado tiene 1 artículo más, en un área o almacén que no tienes asignado.'
+            : `Este listado tiene ${ocultos} artículos más, en áreas o almacenes que no tienes asignados.`}
+        </Typography.Text>
+      </>
+    )
   }
 
   const colocarHeader = () => (
@@ -187,7 +204,9 @@ const TablaOperaciones = ({
           expandedRowRender: record => <DetalleArticuloOperacionTabla movimiento={record} />,
         }}
         pagination={{
-          ...pagination,
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          total: pagination.total,
           pageSizeOptions: ['10', '20', '50', '100', '500'],
           showSizeChanger: true,
         }}

@@ -241,6 +241,25 @@ corregidos:
 | L19 | `Common.Controller.ts` (`listaTablaQryAnd`, `ordenPorDefecto = "id"`) | Baja | **✅ Corregido (v2.83.3):** un `sortField` sin alias (o el orden por defecto) se aplica al alias principal del QueryBuilder. Era: `POST /groups/list-antd` sin `sortField` responde 500 (`ER_BAD_FIELD_ERROR`): el orden por defecto `id` no lleva alias en consultas con joins. El front siempre envía `sortField`. |
 
 
+## C sexies. Correcciones del 2026-11-20 y 2026-11-30 (front v4.15.1-v4.15.2, API v2.96.0-v2.97.0)
+
+Fallos encontrados al usar el sistema en producción, ya corregidos:
+
+| # | Ubicación | Severidad | Descripción |
+|---|---|---|---|
+| F43 | `front/src/services/axios/index.ts`, `stores/usuario.store.ts`; `api/src/middlewares/verificarJwt.ts` | Media | **✅ Corregido (front v4.15.1, API v2.96.0):** con el token inválido o caducado el front mostraba «Token inválido» en cada petición y el usuario seguía dentro, sin poder hacer nada. El interceptor no miraba el código de estado. Ahora los 401 de sesión llevan `sesionInvalida: true` y el front cierra la sesión local con un solo aviso; los 401 por falta de rol o login incorrecto no cierran la sesión. |
+| F44 | `front/src/pages/catalogos/*/index.tsx`, `operaciones/componentes/tablaListados*.tsx`, `tablaOperaciones.tsx` | Media | **✅ Corregido (front v4.15.1):** al cambiar los parámetros de búsqueda se conservaba la página (p. ej. la 5 de una búsqueda con una sola página: resultados vacíos). Una búsqueda nueva vuelve a la página 1; la recuperada al recargar conserva la suya. |
+| F45 | `front/src/pages/operaciones/componentes/formaAC.tsx` ← `api/src/services/MovimientoService.ts` (`registrarOperacion`) | Alta | **✅ Corregido (front v4.15.1):** en compras y altas no se podían subir las fotos del artículo nuevo. Desde la fase 3 del plan 02 la respuesta de `PUT /groups/activity-purchase` no trae `producto.archivos`, y `SubirArchivos` solo se habilita con una lista de archivos. |
+| F46 | `front/src/app/layouts/MainLayout.tsx` | Media | **✅ Corregido (front v4.15.1):** en pantallas de poca altura el botón de colapsar el menú (el disparador de antd, fijo al fondo de la ventana) tapaba las últimas opciones. El logo queda fijo, la lista se desplaza sola y el botón está en la cabecera. |
+| M41 | `api/src/helpers/filtrosTabla.ts`, `controllers/InventarioActual.Controller.ts` | Media | **✅ Corregido (API v2.96.0):** la búsqueda de texto del catálogo devolvía lo que tuviera **cualquiera** de las palabras, sin prefijos, y nada para palabras de dos caracteres ("tv"). Ahora exige todas, por comienzo de palabra, en título o descripción. Los selects remotos del front esperan 300 ms al teclear. |
+| F47 | `front/src/pages/catalogos/articulos/editarDetalle/componentes/formaEdicionArticulo.tsx`; `api/src/controllers/Grupo.Controller.ts` (`agregarMovimientoCompra`, `transformar`), `Producto.Controller.ts` (`editar`) | Media | **✅ Corregido (front v4.15.2, API v2.97.0):** el formulario de artículo ofrecía todas las áreas y el API aceptaba cualquiera; un artículo comprado en un área que el usuario no tiene asignada se guardaba y desaparecía de su listado. El selector solo ofrece las áreas del usuario y el API responde 403 con un área ajena. |
+| M42 | `api/src/controllers/Grupo.Controller.ts` (`listaTablaMovimientosPorGrupo`); `front/.../tablaOperaciones.tsx` | Media | **✅ Corregido (API v2.97.0, front v4.15.2):** el listado de una operación decía «1 filtrados (2 totales)» sin ningún filtro aplicado: las áreas y almacenes del usuario se metían en `filters`. Ahora son parte de la consulta base y lo que ocultan se informa aparte (`pagination.fueraDeAlcance`). |
+
+Queda abierto: el selector de almacén del mismo formulario sigue ofreciendo todos los almacenes (mismo defecto que F47,
+sin corregir); el filtro de título de las tablas de movimientos (`producto.titulo` en `construirFiltros`) sigue con
+`LIKE '%…%'`, sin usar el índice FULLTEXT; y falta probar la búsqueda en MariaDB 10.3 con `latin1_spanish_ci` (Sony)
+antes de desplegar ahí.
+
 ## D. Resumen por prioridad de corrección (original)
 
 1. **Inmediato (sin esperar los planes):** C4 (añadir `checkJwt` y `path.basename`/`root` en `obtenerReporte`), H1 (restaurar `checkJwt` en `GET /file/*`), C5 (no devolver la contraseña; reactivar el correo), C6 (`DB_SYNCRO=false` en Docker/producción tras verificar paridad del esquema), F1 (rechazar en el interceptor).

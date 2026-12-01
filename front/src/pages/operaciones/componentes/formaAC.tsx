@@ -1,6 +1,6 @@
 // Forma de alta y compra: cantidad, título, descripción, foto, precio inicial, características y comentarios
 // del artículo nuevo (los datos generales de la factura están en el grupo).
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Button, Tabs, Steps, Spin } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import FormaEdicionArticulo, {
@@ -137,6 +137,9 @@ const FormaNuevoItemAC = ({
     comentarios,
     id: productoId,
   } = inventarioActual.producto ?? {}
+  // La respuesta de crear el artículo no trae `producto.archivos` y `SubirArchivos` no se habilita sin una lista:
+  // un artículo recién creado no tiene archivos (lista vacía, estable entre renders para no repetir la petición).
+  const archivosIniciales = useMemo(() => archivos ?? [], [archivos])
 
   return (
     <>
@@ -178,7 +181,7 @@ const FormaNuevoItemAC = ({
                 <>
                   <SubirArchivos
                     habilitado
-                    archivosIdsIniciales={archivos}
+                    archivosIdsIniciales={archivosIniciales}
                     cargando={cargando}
                     relacion="Producto"
                     relacionId={productoId}

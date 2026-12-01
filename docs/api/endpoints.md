@@ -22,6 +22,13 @@ del usuario. `ADMIN` = `ADMINISTRADOR` (siempre incluido salvo que se indique). 
 - Handlers sin implementar (`/reports/by-use`, `/by-group-detail`, `/by-invoice`, `/by-inventory`,
   `/current-inventory/list-catalog-invoices`) responden `501`.
 - Token sin firma válida o ausente → `401`; registro inexistente → `404 REGISTRO NO ENCONTRADO`.
+- ⚠ Los `401` de sesión (token ausente, inválido o expirado, y sesión cerrada) llevan **`sesionInvalida: true`** en el
+  cuerpo (`{ code, message, sesionInvalida: true }`, API v2.96.0): el front cierra la sesión al recibirlos. Los demás
+  `401` (falta de rol, login incorrecto) no la llevan y no cierran la sesión.
+- ⚠ `textoBusqueda` de `list-catalog-{general,deregister,project}` (y de `groups/create-list-from-catalog*`) exige
+  **todas** las palabras (API v2.96.0; antes bastaba una): cada palabra puede estar en el título o en la descripción y
+  vale como comienzo de palabra (`cab hdm` encuentra "Cable HDMI"). No distingue mayúsculas ni acentos, ignora
+  artículos y preposiciones, y los signos solo separan palabras (ya no hay operadores `+ - *`).
 - Las columnas `numeric` (`cantidad`, `cantidadAlmacen`, precios, totales) llegan como **número** en el JSON (antes string `"5.0000"`).
 
 **Cambios de v2.95.0 (decisión 27, cola de reportes):** `POST /reports/by-group`, `/by-project`, `/by-supplier` y
@@ -187,10 +194,10 @@ principal; sin `sortField`, orden por su `id`.
 | POST | `/groups/new-details` | GRUPOS-NUEVODETALLE | grupo con `GrupoDetalle` (`proyectoId, movimientoTipoId, usuariosIds, nombre`) |
 | POST | `/groups/new-purchase` | GRUPOS-NUEVOCOMPRA | grupo de compra con `FacturaDetalle` |
 | PUT | `/groups/edit-details` · `/edit-purchase` | GRUPOS-EDITARDETALLE · -EDITARCOMPRA | edita cabecera y propaga proyecto/usuarios a las operaciones |
-| POST | `/groups/activity-list-by-group` | GRUPOS-LISTAMOVIMIENTOS | movimientos de un grupo (`filters.grupos_id`) |
+| POST | `/groups/activity-list-by-group` | GRUPOS-LISTAMOVIMIENTOS | movimientos de un grupo (`grupoId`). Solo los de las áreas y almacenes del usuario: `total`/`totalItems` cuentan lo visible y `pagination.fueraDeAlcance` (API v2.97.0) cuántos quedan fuera |
 | POST | `/groups/active-activity-list` | GRUPOS-LISTAMOVIMIENTOSACTIVOS | salidas con saldo pendiente según `v_movimiento_saldo` (+ heurística anterior para inventarios legados); cada fila trae `saldoPendiente` (`proyectoId, usuariosIds, areasIds`) |
 | PUT | `/groups/activity` | GRUPOS-MOVIMIENTONUEVO | **registra operación** sobre un artículo existente: `{codigo, cantidad, movimientoTipoId?, proyectoId, usuariosIds, grupoId, relaciones?, strict?}` → `MovimientoService.registrarOperacion` (sin tipo: línea de listado, `Movimiento.guardar`) |
-| PUT | `/groups/activity-purchase` | GRUPOS-MOVIMIENTONUEVOCOMPRA | crea producto + inventario + movimiento en una transacción (tipos 15 compra, 14/1/2 alta) |
+| PUT | `/groups/activity-purchase` | GRUPOS-MOVIMIENTONUEVOCOMPRA | crea producto + inventario + movimiento en una transacción (tipos 15 compra, 14/1/2 alta). `403` si `areaId` no es un área asignada al usuario (API v2.97.0; igual en `/groups/activity-transform` y `PUT /item/edit` al cambiar de área) |
 | PUT | `/groups/activity-add-transaction` | GRUPOS-MOVIMIENTOAGREGAROPERACION | añade operación a un movimiento sin operación `{movimientoId, movimientoTipoId, proyectoId, usuariosIds, relaciones?, strict?}` |
 | DELETE | `/groups/activity` | GRUPOS-QUITARMOVIMIENTO | deshace un movimiento `{movimientoId}` → `MovimientoService.deshacer` (409 si es origen de otros) |
 | POST | `/groups/create-list-from-{group,catalog,catalog-codes,catalog-deregister,catalog-projects,catalog-invoices,active-activity-list,report-use,report-activity}` | GRUPOS-CREARLISTADE* | crea un grupo libre copiando movimientos de otra fuente |

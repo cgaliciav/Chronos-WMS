@@ -9,6 +9,48 @@ La versión vive en `package.json` (la devuelve `/auth/version`, y Sentry la usa
 `desplegar.sh` publica una versión `X.Y.Z-d` como `X.Y.Z` y, si ya no lleva sufijo, sube el parche. Contrato con el
 front: [`docs/api/endpoints.md`](../docs/api/endpoints.md). Plan: [`docs/planes/02-api-relacion-movimientos.md`](../docs/planes/02-api-relacion-movimientos.md).
 
+## [2.97.0-d] - Sin publicar
+
+Las áreas asignadas al usuario dejan de presentarse como un filtro de la tabla y ya no se pueden crear artículos en un
+área ajena. El front v4.15.2 muestra el aviso nuevo; con un front anterior el listado simplemente deja de decir
+«filtrados».
+
+### Añadido
+
+- `POST /groups/activity-list-by-group` devuelve `pagination.fueraDeAlcance`: cuántos movimientos del listado no ve el
+  usuario por su área o almacén.
+- `exigirAreaPermitida` (`services/alcance.ts`): `PUT /groups/activity-purchase`, `PUT /groups/activity-transform` (si
+  el producto nuevo cambia de área) y `PUT /item/edit` (si cambia el área) responden `403` cuando el área no es una de
+  las asignadas al usuario. Un usuario sin áreas asignadas sigue sin restricción, como en los listados.
+- Pruebas de integración `test/areasDelUsuario.int.test.ts`.
+
+### Corregido
+
+- **M42:** el listado de movimientos de un grupo metía las áreas y almacenes del usuario en `filters`, así que el total
+  los contaba como filtro («1 filtrados (2 totales)» sin filtro que quitar) y pisaba un filtro de columna por área o
+  almacén. Ahora van en la consulta base: `total` y `totalItems` cuentan solo lo visible.
+
+## [2.96.0-d] - Sin publicar
+
+Búsqueda de texto del catálogo más precisa y bandera para que el front cierre la sesión caducada. El front v4.15.1
+aprovecha la bandera (con un API anterior reconoce los mismos casos por el mensaje).
+
+### Añadido
+
+- Los `401` de sesión (token ausente, inválido o expirado, y sesión cerrada) llevan `sesionInvalida: true` en el cuerpo.
+  Los demás `401` (falta de rol, login incorrecto) no cambian.
+- Pruebas de integración de la búsqueda de texto (`test/busquedaTexto.int.test.ts`): varias palabras, prefijos,
+  mayúsculas, acentos, ñ, palabras cortas y signos, contra MariaDB.
+
+### Cambiado
+
+- **Búsqueda de texto del catálogo** (`list-catalog-general`, `-deregister`, `-project` y `create-list-from-catalog*`):
+  ahora exige **todas** las palabras (antes bastaba una: "cable hdmi" devolvía todo lo que tuviera "cable" o "hdmi"),
+  cada una en el título o en la descripción y como comienzo de palabra ("cab hdm" encuentra "Cable HDMI"). Ignora
+  artículos y preposiciones ("cable de red"), y las palabras de dos caracteres ("tv", "4k"), que el índice FULLTEXT no
+  guarda y antes no devolvían nada, se buscan con `LIKE`. Sin cambios de esquema (`helpers/filtrosTabla.ts`:
+  `condicionBusquedaTexto` sustituye a `textoBusquedaBooleana`).
+
 ## [2.95.0-d] - Sin publicar
 
 Cola de reportes y generación en un proceso aparte con recursos limitados (decisión 27). Sin cambios en el front.

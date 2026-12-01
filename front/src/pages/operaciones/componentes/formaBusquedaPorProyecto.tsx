@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { Button, Form, Select, Row, Col, Spin } from 'antd'
 import { mapeoOpciones } from 'helpers/funcionesExtras'
+import { useRetardo } from 'helpers/useRetardo'
 import type { ElementoListado } from 'services/axios'
 import UsuarioPeticiones from 'services/axios/usuarios'
 import { filtrarOpcion } from 'helpers/funcionesExtras'
@@ -42,6 +43,8 @@ const FormaBusquedaPorProyecto = ({
   const [data, setData] = useState<ElementoListado[]>([])
 
   const [form] = Form.useForm<ValoresBusquedaPorProyecto>()
+  // El select de usuarios busca en el API: se espera a que el usuario deje de teclear.
+  const conRetardo = useRetardo()
 
   useEffect(() => {
     setHabilitadoInterno(false)
@@ -178,7 +181,7 @@ const FormaBusquedaPorProyecto = ({
                 notFoundContent={fetching ? <Spin size="small" /> : null}
                 filterOption={false}
                 disabled={disable}
-                onSearch={fetchUser}
+                onSearch={texto => conRetardo(() => fetchUser(texto))}
                 onChange={handleChange}
                 style={{ width: '100%' }}
               >

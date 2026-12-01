@@ -91,7 +91,7 @@ Documentación detallada: `docs/api/modelo-de-datos.md`, `docs/api/tipos-de-movi
   (sin objetos anidados).
 - Consultas con QueryBuilder **parametrizadas** (`:param`, `IN (:...ids)`); nunca interpoles valores del
   request en SQL. Para filtros de tablas usa `construirFiltros`/`aplicarFiltros`, para `IN` con arreglos
-  `andWhereIn`, para `sortField` `columnaSegura`, y para `MATCH … AGAINST` `textoBusquedaBooleana`
+  `andWhereIn`, para `sortField` `columnaSegura`, y para `MATCH … AGAINST` `condicionBusquedaTexto`
   (todo en `helpers/filtrosTabla.ts`).
 - Ids del body: `idSeguro(x)` / `idsSeguros(xs)` / `idOpcional(x)` (`helpers/ids.ts`) antes de consultar: TypeORM 1.x
   lanza un error (500) si un `where` lleva `undefined` o `null` (en 0.2 cargaba la primera fila).
